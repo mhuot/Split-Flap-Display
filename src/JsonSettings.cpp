@@ -302,6 +302,21 @@ bool JsonSettings::validateCrossFields(const JsonDocument &doc) {
         return false;
     }
 
+    // The mDNS name is a hostname: an unusable one makes the device unreachable by name
+    if (! doc["mdns"].isNull()) {
+        const String mdns = doc["mdns"].as<String>();
+        bool valid = mdns.length() >= 1 && mdns.length() <= 63 && mdns[0] != '-' && mdns[mdns.length() - 1] != '-';
+        for (size_t i = 0; i < mdns.length(); i++) {
+            if (! isalnum((unsigned char) mdns[i]) && mdns[i] != '-') valid = false;
+        }
+        if (! valid) {
+            lastValidationError =
+                "mDNS name must be 1-63 letters, digits or hyphens, not starting or ending with a hyphen";
+            lastValidationKey = "mdns";
+            return false;
+        }
+    }
+
     // SDA/SCL pin conflict checks
     int sda = doc["sdaPin"].isNull() ? -1 : doc["sdaPin"].as<int>();
     int scl = doc["sclPin"].isNull() ? -1 : doc["sclPin"].as<int>();

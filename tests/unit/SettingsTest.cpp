@@ -92,6 +92,15 @@ TEST_F(SettingsTest, CompleteInvalidConfigurationIsRejectedBeforeWriting) {
         EXPECT_EQ(Preferences::openSessions, 0);
     }
 }
+TEST_F(SettingsTest, MdnsNameMustBeAUsableHostname) {
+    auto s = configuration();
+    for (const char *json :
+         {R"({"mdns":""})", R"({"mdns":"my clock"})", R"({"mdns":"-clock"})", R"({"mdns":"clock-"})"}) {
+        EXPECT_FALSE(apply(s, json)) << json;
+        EXPECT_STREQ(s.getLastValidationKey().c_str(), "mdns");
+    }
+    EXPECT_TRUE(apply(s, R"({"mdns":"split-flap2"})"));
+}
 TEST_F(SettingsTest, MatchedAddressAndOffsetUpdatesPersistTogether) {
     auto s = configuration();
     ASSERT_TRUE(apply(s, R"({"wireAddresses":"32,33","wireOffsets":"0,-1"})"));

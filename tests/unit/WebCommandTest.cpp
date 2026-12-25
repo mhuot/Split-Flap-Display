@@ -164,6 +164,12 @@ TEST_F(WebCommandTest, LostWifiReconnectsAreSpacedOut) {
     }
     EXPECT_EQ(WiFi.reconnects, 3);
 }
+TEST_F(WebCommandTest, FailedMdnsDoesNotStopStartup) {
+    MDNS.succeeds = false;
+    web->startMDNS();
+    MDNS.succeeds = true;
+    EXPECT_EQ(fakeMillis, 0u);
+}
 TEST_F(WebCommandTest, MissingTimezoneFileFallsBackToUtc) {
     settings.putString("timezone", "Local");
     web->setTimezone();

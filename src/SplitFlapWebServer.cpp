@@ -330,10 +330,9 @@ void SplitFlapWebServer::endMDNS() {
 
 void SplitFlapWebServer::startMDNS() {
     if (! MDNS.begin(settings.getString("mdns").c_str())) {
+        // Carry on: the display still works, and its web page is reachable by IP address.
         Serial.println("Error setting up MDNS responder!");
-        while (1) {
-            delay(1000);
-        }
+        return;
     }
 
     Serial.println("mDNS: http://" + settings.getString("mdns") + ".local");

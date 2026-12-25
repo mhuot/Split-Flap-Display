@@ -1,7 +1,8 @@
 #pragma once
 struct MDNSFake
 {
-    bool begin(const char *) { return true; }
+    bool succeeds = true;
+    bool begin(const char *) { return succeeds; }
     void end() {}
 };
 inline MDNSFake MDNS;
