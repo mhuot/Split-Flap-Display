@@ -219,6 +219,11 @@ void setup() {
     Serial.println("Init Web Server");
     webServer.init();
 
+    // Before the Wi-Fi outcome is known: a display that starts in hotspot mode can join the
+    // network later, and must take MQTT messages then too.
+    splitflapMqtt.setDisplay(&display);
+    display.setMqtt(&splitflapMqtt);
+
     // The long blocking sections below (Wi-Fi connect, module init, homing)
     // all service Improv internally via backgroundTick().
     if (! webServer.connectToWifi()) {
@@ -244,9 +249,7 @@ void setup() {
         webServer.startWebServer();
 
         display.init();
-        splitflapMqtt.setDisplay(&display);
         splitflapMqtt.setup();
-        display.setMqtt(&splitflapMqtt);
 
 #ifdef ENABLE_DUAL_I2C
         if (display.getWire1Count() > 0) {
@@ -316,9 +319,16 @@ void multiInputMode() {
     }
 }
 
+// False until the first time sync after power-on. Before that the clock counts from 1970,
+// so the time and date modes leave the display alone instead of showing a wrong time.
+bool isClockSet() {
+    return time(nullptr) > 1700000000; // November 2023, older than this check
+}
+
 void dateMode() {
     if (millis() - webServer.getLastCheckDateTime() > webServer.getDateCheckInterval()) {
         webServer.setLastCheckDateTime(millis());
+        if (! isClockSet()) return;
 
         String format = settings.getString("dateFormat");
         String strftimeFormat = convertToStrftime(format);
@@ -342,6 +352,7 @@ void dateMode() {
 void timeMode() {
     if (millis() - webServer.getLastCheckDateTime() > webServer.getDateCheckInterval()) {
         webServer.setLastCheckDateTime(millis());
+        if (! isClockSet()) return;
 
         String userFormat = settings.getString("timeFormat").length() > 0 ? settings.getString("timeFormat") : "HH:mm";
         String result = renderTime(convertToStrftime(userFormat));
@@ -370,6 +381,7 @@ void randomTest() {
 void dateTimeMode() {
     if (millis() - webServer.getLastCheckDateTime() > webServer.getDateCheckInterval()) {
         webServer.setLastCheckDateTime(millis());
+        if (! isClockSet()) return;
 
         String timeUserFormat =
             settings.getString("timeFormat").length() > 0 ? settings.getString("timeFormat") : "{HH}:{MM}";

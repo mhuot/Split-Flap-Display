@@ -13,5 +13,6 @@ class SplitFlapMqtt {
 
     void loop() { ++loopCalls; }
     void setup() { ++setupCalls; }
-    void setDisplay(SplitFlapDisplay *) {}
+    SplitFlapDisplay *display = nullptr;
+    void setDisplay(SplitFlapDisplay *value) { display = value; }
 };

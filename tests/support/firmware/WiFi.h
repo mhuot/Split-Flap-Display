@@ -8,7 +8,8 @@ struct HostIP
 struct WiFiFake
 {
     bool online = true, ap = false, autoReconnect = false;
-    int reconnects = 0, beginCalls = 0;
+    int reconnects = 0, beginCalls = 0, hotspotClients = 0;
+    int softAPgetStationNum() const { return hotspotClients; }
     unsigned long statusTick = 0;
     int status() {
         fakeMillis += statusTick;

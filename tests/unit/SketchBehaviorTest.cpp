@@ -101,6 +101,25 @@ TEST_F(SketchBehaviorTest, FailedWifiStartupFallsBackToAccessPointWithoutMqtt) {
     EXPECT_EQ(display.initCalls, 1);
     EXPECT_EQ(display.lastMessage, "Wifi Err");
     EXPECT_EQ(splitflapMqtt.setupCalls, 0);
+    EXPECT_EQ(splitflapMqtt.display, &display); // ready for when the network comes back
+}
+TEST_F(SketchBehaviorTest, ClockModesLeaveTheDisplayAloneUntilTheTimeIsKnown) {
+    const time_t realTime = fakeEpoch;
+    webServer.connectSucceeds = false;
+    setup();
+    const int writes = display.writeCalls;
+    fakeEpoch = 45; // seconds since power-on, never synced
+    for (int mode : {2, 3}) {
+        webServer.mode = mode;
+        fakeMillis += 1000;
+        loop();
+    }
+    EXPECT_EQ(display.writeCalls, writes);
+    EXPECT_EQ(display.lastMessage, "Wifi Err");
+    fakeEpoch = realTime;
+    fakeMillis += 1000;
+    loop();
+    EXPECT_EQ(display.writeCalls, writes + 1);
 }
 TEST_F(SketchBehaviorTest, SuccessfulProvisioningPersistsCredentialsAndRespondsBeforeRestart) {
     setup();

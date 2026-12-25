@@ -125,6 +125,45 @@ TEST_F(WebCommandTest, WifiTimeoutAndReconnectUseRealNetworkLogic) {
     web->checkWiFi();
     EXPECT_EQ(WiFi.reconnects, 1);
 }
+TEST_F(WebCommandTest, HotspotModeReturnsToTheSavedNetworkWhenItComesBack) {
+    settings.putString("ssid", "network");
+    settings.putString("password", "pass");
+    WiFi.online = false;
+    web->startAccessPoint();
+    web->checkWiFi();
+    EXPECT_EQ(WiFi.reconnects, 0);
+    fakeMillis += 60000;
+    WiFi.hotspotClients = 1;
+    web->checkWiFi();
+    EXPECT_EQ(WiFi.reconnects, 0); // someone is using the hotspot
+    WiFi.hotspotClients = 0;
+    web->checkWiFi();
+    web->checkWiFi();
+    EXPECT_EQ(WiFi.reconnects, 1);
+    EXPECT_FALSE(web->getAttemptReconnect());
+    WiFi.online = true;
+    web->checkWiFi();
+    EXPECT_TRUE(web->getAttemptReconnect());
+}
+TEST_F(WebCommandTest, FirstSetupHotspotDoesNotSearchForANetwork) {
+    WiFi.online = false;
+    web->startAccessPoint();
+    fakeMillis += 120000;
+    web->checkWiFi();
+    EXPECT_EQ(WiFi.reconnects, 0);
+    EXPECT_FALSE(web->getAttemptReconnect());
+}
+TEST_F(WebCommandTest, LostWifiReconnectsAreSpacedOut) {
+    settings.putString("ssid", "network");
+    settings.putString("password", "pass");
+    ASSERT_TRUE(web->connectToWifi());
+    WiFi.online = false;
+    for (int second = 0; second < 31; ++second) {
+        web->checkWiFi();
+        fakeMillis += 1000;
+    }
+    EXPECT_EQ(WiFi.reconnects, 3);
+}
 TEST_F(WebCommandTest, MissingTimezoneFileFallsBackToUtc) {
     settings.putString("timezone", "Local");
     web->setTimezone();

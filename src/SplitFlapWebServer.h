@@ -20,6 +20,7 @@ class SplitFlapWebServer {
     void checkRebootRequired();
 
     // Wifi Connectivity
+    bool hasWiFiCredentials();
     bool loadWiFiCredentials();
     bool connectToWifi();
     bool getAttemptReconnect() const { return attemptReconnect; }
@@ -112,6 +113,8 @@ class SplitFlapWebServer {
     bool rebootRequired;
     bool attemptReconnect;
     unsigned long lastCheckWifiTime;
+    unsigned long lastWifiRetry = 0;
+    bool wifiLost = false;
     int wifiCheckInterval;
     AsyncWebServer server; // Declare server as a class member
 };

@@ -155,13 +155,40 @@ int SplitFlapWebServer::getMode() {
 }
 
 void SplitFlapWebServer::checkWiFi() {
+    const bool connected = WiFi.status() == WL_CONNECTED;
+    const unsigned long sinceRetry = millis() - lastWifiRetry;
+
     if (connectionMode == 1) {
-        if (WiFi.status() != WL_CONNECTED) {
-            Serial.println("Wi-Fi lost! Forcing reconnect...");
-            WiFi.disconnect();
-            WiFi.reconnect();
+        if (connected) {
+            wifiLost = false;
+            return;
         }
+        // Each forced reconnect abandons the attempt in progress, so leave it time to finish.
+        if (wifiLost && sinceRetry < 15000) return;
+        Serial.println("Wi-Fi lost! Forcing reconnect...");
+        wifiLost = true;
+        lastWifiRetry = millis();
+        WiFi.disconnect();
+        WiFi.reconnect();
+        return;
     }
+
+    // Hotspot mode with a saved network: the network was not up in time at startup (after a
+    // power cut the router often starts slower). Go back to it when it appears.
+    if (! hasWiFiCredentials()) return;
+    if (connected) {
+        Serial.println("Saved Wi-Fi network is back, leaving hotspot mode");
+        attemptReconnect = true;
+    } else if (sinceRetry >= 60000 && WiFi.softAPgetStationNum() == 0) {
+        // Searching interrupts the hotspot, so not while someone is using it.
+        lastWifiRetry = millis();
+        WiFi.reconnect();
+    }
+}
+
+bool SplitFlapWebServer::hasWiFiCredentials() {
+    return ! (String(WIFI_SSID).isEmpty() && settings.getString("ssid").isEmpty()) &&
+        ! (String(WIFI_PASS).isEmpty() && settings.getString("password").isEmpty());
 }
 
 bool SplitFlapWebServer::loadWiFiCredentials() {
@@ -263,6 +290,7 @@ bool SplitFlapWebServer::connectToWifi() {
 
         // connected succesfully
         connectionMode = 1;
+        wifiLost = false;
         WiFi.softAPdisconnect(); // Turns off SoftAP mode only after connected to
         // actual network
         WiFi.setAutoReconnect(true);
@@ -277,6 +305,7 @@ bool SplitFlapWebServer::connectToWifi() {
 
 void SplitFlapWebServer::startAccessPoint() {
     connectionMode = 0;
+    lastWifiRetry = millis();
     const char *apSSID = AP_SSID;
     WiFi.softAP(apSSID);
 #ifdef WIFI_TX_POWER
