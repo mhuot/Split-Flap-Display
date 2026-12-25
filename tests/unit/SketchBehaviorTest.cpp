@@ -67,6 +67,12 @@ TEST_F(SketchBehaviorTest, MultipleWordsAdvanceAtBoundaryAndWrap) {
     EXPECT_EQ(display.lastMessage, "TWO");
     EXPECT_EQ(webServer.wordIndex, 0);
 }
+TEST_F(SketchBehaviorTest, RotatingModeWithoutWordsAfterRestartDoesNothing) {
+    webServer.words = 0;
+    fakeMillis = 5000;
+    multiInputMode();
+    EXPECT_EQ(display.writeCalls, 0);
+}
 #ifdef ENABLE_DUAL_I2C
 TEST_F(SketchBehaviorTest, OddDualWordListBlanksTheMissingSecondRowAndWraps) {
     webServer.multiple = "ONE,TWO,THREE";

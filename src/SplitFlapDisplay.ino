@@ -306,6 +306,7 @@ void singleInputMode() {
 }
 
 void multiInputMode() {
+    if (webServer.getNumMultiWords() <= 0) return; // the words are not kept across a restart
     if (millis() - webServer.getLastSwitchMultiTime() > webServer.getMultiWordDelay()) {
         // get user input, extract correct word from index using webserver counter, and display
         String userInput = webServer.getMultiInputString();
