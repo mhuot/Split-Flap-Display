@@ -61,7 +61,19 @@ void SplitFlapModule::writeIO(uint16_t data) {
 
     byte error = wire->endTransmission();
 
-    if (error > 0 && ! hasErrored) {
+    if (error == 0) {
+        // One bus glitch must not switch off this module's sensor until the next restart:
+        // trust it again as soon as it answers.
+        if (hasErrored) {
+            hasErrored = false;
+            Serial.print("Module ");
+            Serial.print(address);
+            Serial.println(" recovered");
+        }
+        return;
+    }
+
+    if (! hasErrored) {
         hasErrored = true; // Set the error flag
         Serial.print("Error writing data to module ");
         Serial.print(address);

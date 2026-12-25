@@ -485,7 +485,7 @@ void SplitFlapDisplay::moveModules(
                         stepsRemaining[i] = (targets[i] - mods[i].getPosition() + stepsPerRot) % stepsPerRot;
                         resetLatches[i] = true;
                     }
-                } else if (resetLatches[i] == true) {
+                } else if (resetLatches[i] && ! mods[i].getHasErrored()) {
                     resetLatches[i] = false;
                 }
             }

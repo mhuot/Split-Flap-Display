@@ -81,6 +81,18 @@ TEST_F(ModuleTest, BusFailureStopsUsingSensorData) {
     EXPECT_TRUE(m.getHasErrored());
     EXPECT_FALSE(m.readHallEffectSensor());
 }
+TEST_F(ModuleTest, SensorIsUsedAgainOnceTheModuleAnswers) {
+    SplitFlapModule m(32, 96, 0, 0, 37, &bus);
+    m.init();
+    bus.error = 2;
+    m.step();
+    EXPECT_TRUE(m.getHasErrored());
+    bus.error = 0;
+    m.step();
+    EXPECT_FALSE(m.getHasErrored());
+    bus.sensorReads = {{0, 0x80}};
+    EXPECT_TRUE(m.readHallEffectSensor());
+}
 
 TEST_F(ModuleTest, CalibrationOffsetsWithinOneRotationAreApplied) {
     for (int offset : {-2, 10}) {
