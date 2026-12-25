@@ -1,6 +1,7 @@
 #include "SplitFlapWebServer.h"
 
 #include "BackgroundTick.h"
+#include "SecretSettings.h"
 
 #include <ArduinoJson.h>
 #include <AsyncJson.h>
@@ -332,7 +333,9 @@ void SplitFlapWebServer::startWebServer() {
     }
 
     server.on("/settings", HTTP_GET, [this](AsyncWebServerRequest *request) {
-        request->send(200, "application/json", settings.toJson().as<String>());
+        JsonDocument visible = settings.toJson();
+        maskSecrets(visible, "");
+        request->send(200, "application/json", visible.as<String>());
     });
 
     server.on("/version", HTTP_GET, [](AsyncWebServerRequest *request) {
@@ -356,13 +359,20 @@ void SplitFlapWebServer::startWebServer() {
     });
 
     server.addHandler(
-        new AsyncCallbackJsonWebHandler("/settings", [this](AsyncWebServerRequest *request, JsonVariant &json) {
+        new AsyncCallbackJsonWebHandler("/settings", [this](AsyncWebServerRequest *request, JsonVariant &body) {
         if (request->method() != HTTP_POST) {
             return request->send(405, "application/json", "{\"error\":\"Method Not Allowed\"}");
         }
 
+        JsonDocument json;
+        json.set(body);
+
         Serial.println("Received settings update request");
-        Serial.println(json.as<String>());
+        JsonDocument logged = json;
+        maskSecrets(logged, "***");
+        Serial.println(logged.as<String>());
+
+        resolveSubmittedSecrets(json);
 
         bool rebootRequired = false;
         bool reconnect = false;

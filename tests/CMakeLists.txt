@@ -92,7 +92,7 @@ foreach(variant IN ITEMS single dual)
     set(component_dir "${CMAKE_CURRENT_BINARY_DIR}/components-${variant}")
     foreach(file IN ITEMS JsonSetting.cpp JsonSetting.h JsonSettings.cpp JsonSettings.h
             SplitFlapModule.cpp SplitFlapModule.h SplitFlapDisplay.cpp SplitFlapDisplay.h
-            SplitFlapWebServer.cpp SplitFlapWebServer.h)
+            SplitFlapWebServer.cpp SplitFlapWebServer.h SecretSettings.h)
         configure_file("../src/${file}" "${component_dir}/${file}" COPYONLY)
     endforeach()
     add_library(components_${variant} STATIC

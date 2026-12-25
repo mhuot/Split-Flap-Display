@@ -55,7 +55,7 @@ See the [supported boards](index.md#supported-boards) table for available enviro
 
 Once the display is assembled and the enclosure is closed, you can update over the air without USB.
 
-1. On the settings page, set an OTA password
+1. On the settings page, set an OTA password (saved passwords are never shown again; leave a password field blank to keep the current one)
 2. Add the same password as the `auth` flag in `platformio.ini`
 3. Upload using an OTA environment:
 

@@ -64,6 +64,34 @@ TEST_F(WebCommandTest, SettingsOnlyTriggerRequiredLifecycleChanges) {
     web->checkRebootRequired();
     EXPECT_EQ(ESP.restarts, 1);
 }
+TEST_F(WebCommandTest, StoredSecretsAreNeverSentToTheBrowser) {
+    settings.putString("ssid", "network");
+    for (const char *key : {"password", "mqtt_pass", "otaPass"}) settings.putString(key, "hunter2");
+    auto response = request("/settings", "", HTTP_GET);
+    EXPECT_EQ(response.status, 200);
+    EXPECT_EQ(std::string(response.body.c_str()).find("hunter2"), std::string::npos);
+    EXPECT_NE(std::string(response.body.c_str()).find("network"), std::string::npos);
+    EXPECT_STREQ(settings.getString("password").c_str(), "hunter2");
+}
+TEST_F(WebCommandTest, SavingThePageAsLoadedKeepsSecretsAndDoesNotReconnect) {
+    for (const char *key : {"password", "mqtt_pass", "otaPass"}) settings.putString(key, "hunter2");
+    auto page = request("/settings", "", HTTP_GET);
+    EXPECT_EQ(request("/settings", page.body.c_str()).status, 200);
+    for (const char *key : {"password", "mqtt_pass", "otaPass"}) {
+        EXPECT_STREQ(settings.getString(key).c_str(), "hunter2") << key;
+    }
+    EXPECT_FALSE(web->getAttemptReconnect());
+    web->checkRebootRequired();
+    EXPECT_EQ(ESP.restarts, 0);
+}
+TEST_F(WebCommandTest, SecretsCanBeReplacedOrClearedWithNull) {
+    settings.putString("password", "old");
+    settings.putString("mqtt_pass", "old");
+    EXPECT_EQ(request("/settings", R"({"password":"new","mqtt_pass":null})").status, 200);
+    EXPECT_STREQ(settings.getString("password").c_str(), "new");
+    EXPECT_STREQ(settings.getString("mqtt_pass").c_str(), "");
+    EXPECT_TRUE(web->getAttemptReconnect());
+}
 TEST_F(WebCommandTest, IncorrectHttpMethodIsRejected) {
     EXPECT_EQ(request("/text", R"({"mode":"single","words":["A"]})", HTTP_GET).status, 405);
 }
