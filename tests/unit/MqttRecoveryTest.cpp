@@ -109,6 +109,19 @@ TEST_P(MqttRecoveryTest, LostSessionAutomaticallyResumesClockUpdates) {
     EXPECT_EQ(display.writeCalls, 3);
 }
 
+TEST_F(MqttSessionTest, HomeAssistantDiscoveryReachesTheBroker) {
+    settings.strings["name"] = "Kitchen split-flap display next to the back door";
+    mqtt.setup();
+    ASSERT_TRUE(mqtt.isConnected());
+    const char *text = "homeassistant/text/splitflap_text_clock/config";
+    const char *sensor = "homeassistant/sensor/splitflap_sensor_clock/config";
+    ASSERT_TRUE(transport.retained.count(text));
+    ASSERT_TRUE(transport.retained.count(sensor));
+    EXPECT_NE(transport.retained.at(text).find(commandTopic), std::string::npos);
+    EXPECT_EQ(transport.retained.at(text).back(), '}');
+    EXPECT_EQ(transport.retained.at(sensor).back(), '}');
+}
+
 TEST_F(MqttSessionTest, BrokerUnavailableAtBootRetriesAndEventuallyReceivesCommands) {
     transport.networkAvailable = false;
     mqtt.setup();
