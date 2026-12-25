@@ -48,7 +48,8 @@ SplitFlapModule::SplitFlapModule(
 )
     : address(I2Caddress), wire(wireBus), position(0), stepNumber(0), stepsPerRot(stepsPerFullRotation),
       charSetSize(charsetSize) {
-    magnetPosition = magnetPos + stepOffset;
+    // Offsets can push this past either end of the rotation; wrap it back in
+    magnetPosition = ((magnetPos + stepOffset) % stepsPerRot + stepsPerRot) % stepsPerRot;
 
     chars = (charsetSize == 48) ? ExtendedChars : StandardChars;
     numChars = (charsetSize == 48) ? 48 : 37;

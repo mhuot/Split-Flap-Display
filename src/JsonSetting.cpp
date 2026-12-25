@@ -1,5 +1,7 @@
 #include "JsonSetting.h"
 
+#include <cmath>
+#include <cstdlib>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -18,8 +20,28 @@ String JsonSetting::intVectorToString(const std::vector<int> &vec) {
 bool JsonSetting::validate(String str) {
     switch (type) {
         case JsonSettingType::JST_INT_VECTOR: return validateIntVector(str);
+        case JsonSettingType::JST_INT:
+        case JsonSettingType::JST_FLOAT: return validateNumber(str);
         default: return true;
     }
+}
+
+// Numbers arrive as JSON numbers or as the text of a form field.
+bool JsonSetting::validateNumber(String str) {
+    char *end = nullptr;
+    const double value = strtod(str.c_str(), &end);
+    const bool whole = type != JsonSettingType::JST_INT || value == std::floor(value);
+    if (str.isEmpty() || *end != '\0' || ! std::isfinite(value) || ! whole) {
+        lastValidationError = type == JsonSettingType::JST_INT ? "Must be a whole number" : "Must be a number";
+        return false;
+    }
+    if (value < min || value > max) {
+        char message[64];
+        snprintf(message, sizeof(message), "Must be between %g and %g", min, max);
+        lastValidationError = message;
+        return false;
+    }
+    return true;
 }
 
 // Accept exactly what getIntVector() can parse back, so a saved value can never make

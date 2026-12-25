@@ -357,6 +357,12 @@
                         x-model="settings.mqtt_port"
                         placeholder="1883"
                     />
+                    <div
+                        class="w-full p-3 mt-2 text-sm text-white bg-red-700 rounded-md"
+                        x-cloak
+                        x-show="errors.key === 'mqtt_port'"
+                        x-text="errors.message"
+                    ></div>
                 </div>
             </div>
 
@@ -456,6 +462,12 @@
                     <option value="37">Standard (37)</option>
                     <option value="48">Extended (48)</option>
                 </select>
+                <div
+                    class="w-full p-3 mt-2 text-sm text-white bg-red-700 rounded-md"
+                    x-cloak
+                    x-show="errors.key === 'charset'"
+                    x-text="errors.message"
+                ></div>
             </div>
 
             <!-- Bus 1 (Wire) -->

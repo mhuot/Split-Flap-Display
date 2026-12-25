@@ -407,6 +407,12 @@ void SplitFlapWebServer::startWebServer() {
         JsonDocument response;
         response["message"] = "Settings saved successfully!";
 
+        // The page sends edited number fields as text, so compare by value, not by JSON type
+        const JsonDocument stored = settings.toJson();
+        auto numberChanged = [&json, &stored](const char *key) {
+            return ! json[key].isNull() && json[key].as<float>() != stored[key].as<float>();
+        };
+
         // TODO Refactor this it's gross
         if ((json["ssid"].is<String>() && json["ssid"].as<String>() != settings.getString("ssid")) ||
             (json["password"].is<String>() && json["password"].as<String>() != settings.getString("password"))) {
@@ -428,10 +434,9 @@ void SplitFlapWebServer::startWebServer() {
              json["wire1Addresses"].as<String>() != settings.getString("wire1Addresses")) ||
             (json["wire1Offsets"].is<String>() &&
              json["wire1Offsets"].as<String>() != settings.getString("wire1Offsets")) ||
-            (json["sdaPin"].is<int>() && json["sdaPin"].as<int>() != settings.getInt("sdaPin")) ||
-            (json["sclPin"].is<int>() && json["sclPin"].as<int>() != settings.getInt("sclPin")) ||
-            (json["sda2Pin"].is<int>() && json["sda2Pin"].as<int>() != settings.getInt("sda2Pin")) ||
-            (json["scl2Pin"].is<int>() && json["scl2Pin"].as<int>() != settings.getInt("scl2Pin"))) {
+            numberChanged("sdaPin") || numberChanged("sclPin") || numberChanged("sda2Pin") ||
+            numberChanged("scl2Pin") || numberChanged("magnetPosition") || numberChanged("displayOffset") ||
+            numberChanged("charset") || numberChanged("stepsPerRot") || numberChanged("maxVel")) {
             rebootRequired = true;
             response["message"] = "Hardware settings changed. Rebooting to apply...";
         }
@@ -446,7 +451,7 @@ void SplitFlapWebServer::startWebServer() {
 
         if ((json["mqtt_server"].is<String>() &&
              json["mqtt_server"].as<String>() != settings.getString("mqtt_server")) ||
-            (json["mqtt_port"].is<int>() && json["mqtt_port"].as<int>() != settings.getInt("mqtt_port")) ||
+            numberChanged("mqtt_port") ||
             (json["mqtt_user"].is<String>() && json["mqtt_user"].as<String>() != settings.getString("mqtt_user")) ||
             (json["mqtt_pass"].is<String>() && json["mqtt_pass"].as<String>() != settings.getString("mqtt_pass"))) {
             response["message"] = "Mqtt settings have changed, reconnecting...";

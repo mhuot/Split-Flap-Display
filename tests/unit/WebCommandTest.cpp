@@ -92,6 +92,22 @@ TEST_F(WebCommandTest, SecretsCanBeReplacedOrClearedWithNull) {
     EXPECT_STREQ(settings.getString("mqtt_pass").c_str(), "");
     EXPECT_TRUE(web->getAttemptReconnect());
 }
+TEST_F(WebCommandTest, MotionSettingsRestartOnlyWhenTheyChange) {
+    EXPECT_EQ(request("/settings", R"({"charset":37,"stepsPerRot":"96","maxVel":15})").status, 200);
+    web->checkRebootRequired();
+    EXPECT_EQ(ESP.restarts, 0);
+    for (const char *json :
+         {R"({"charset":48})",
+          R"({"stepsPerRot":"2038"})",
+          R"({"maxVel":"12.5"})",
+          R"({"magnetPosition":10})",
+          R"({"displayOffset":-3})"}) {
+        ESP.restarts = 0;
+        EXPECT_EQ(request("/settings", json).status, 200) << json;
+        web->checkRebootRequired();
+        EXPECT_EQ(ESP.restarts, 1) << json;
+    }
+}
 TEST_F(WebCommandTest, IncorrectHttpMethodIsRejected) {
     EXPECT_EQ(request("/text", R"({"mode":"single","words":["A"]})", HTTP_GET).status, 405);
 }

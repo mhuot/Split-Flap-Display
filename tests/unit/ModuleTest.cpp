@@ -94,6 +94,10 @@ TEST_F(ModuleTest, SensorIsUsedAgainOnceTheModuleAnswers) {
     EXPECT_TRUE(m.readHallEffectSensor());
 }
 
+TEST_F(ModuleTest, CalibrationOffsetsWrapIntoOneRotation) {
+    EXPECT_EQ(SplitFlapModule(32, 96, -10, 5, 37, &bus).getMagnetPosition(), 91);
+    EXPECT_EQ(SplitFlapModule(32, 96, 100, 5, 37, &bus).getMagnetPosition(), 9);
+}
 TEST_F(ModuleTest, CalibrationOffsetsWithinOneRotationAreApplied) {
     for (int offset : {-2, 10}) {
         SplitFlapModule m(32, 96, offset, 5, 37, &bus);

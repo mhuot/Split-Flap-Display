@@ -101,6 +101,21 @@ TEST_F(SettingsTest, MdnsNameMustBeAUsableHostname) {
     }
     EXPECT_TRUE(apply(s, R"({"mdns":"split-flap2"})"));
 }
+TEST_F(SettingsTest, NumbersOutsideTheirRangeAreRejected) {
+    JsonSetting steps(2048, 100, 20000);
+    for (const char *text : {"0", "-1", "99", "20001", "", "abc", "12x", "2048.5", "null", "nan"})
+        EXPECT_FALSE(steps.validate(text)) << text;
+    for (const char *text : {"100", "2038", "20000"}) EXPECT_TRUE(steps.validate(text)) << text;
+    JsonSetting speed(15.0f, 2.0f, 30.0f);
+    EXPECT_FALSE(speed.validate("0"));
+    EXPECT_TRUE(speed.validate("12.5"));
+}
+TEST_F(SettingsTest, OnlyExistingCharacterSetsAreAccepted) {
+    auto s = configuration();
+    EXPECT_FALSE(apply(s, R"({"charset":40})"));
+    EXPECT_STREQ(s.getLastValidationKey().c_str(), "charset");
+    EXPECT_TRUE(apply(s, R"({"charset":"48"})"));
+}
 TEST_F(SettingsTest, MatchedAddressAndOffsetUpdatesPersistTogether) {
     auto s = configuration();
     ASSERT_TRUE(apply(s, R"({"wireAddresses":"32,33","wireOffsets":"0,-1"})"));

@@ -31,28 +31,28 @@ JsonSettings settings = JsonSettings("config", {
     {"password", JsonSetting("")},
     // MQTT Settings
     {"mqtt_server", JsonSetting("")},
-    {"mqtt_port", JsonSetting(1883)},
+    {"mqtt_port", JsonSetting(1883, 1, 65535)},
     {"mqtt_user", JsonSetting("")},
     {"mqtt_pass", JsonSetting("")},
     // Hardware Settings - Wire (Bus 1)
     {"wireAddresses", JsonSetting({0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27})},
     {"wireOffsets",   JsonSetting({0, 0, 0, 0, 0, 0, 0, 0})},
-    {"sdaPin",        JsonSetting(SDA_PIN)},
-    {"sclPin",        JsonSetting(SCL_PIN)},
+    {"sdaPin",        JsonSetting(SDA_PIN, 0, 48)},
+    {"sclPin",        JsonSetting(SCL_PIN, 0, 48)},
 #ifdef ENABLE_DUAL_I2C
     // Hardware Settings - Wire1 (Bus 2)
     {"wire1Addresses", JsonSetting({0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27})},
     {"wire1Offsets",   JsonSetting({0, 0, 0, 0, 0, 0, 0, 0})},
-    {"sda2Pin",        JsonSetting(SDA2_PIN)},
-    {"scl2Pin",        JsonSetting(SCL2_PIN)},
+    {"sda2Pin",        JsonSetting(SDA2_PIN, 0, 48)},
+    {"scl2Pin",        JsonSetting(SCL2_PIN, 0, 48)},
 #endif
-    {"magnetPosition", JsonSetting(730)},
-    {"displayOffset", JsonSetting(0)},
-    {"stepsPerRot", JsonSetting(2048)},
-    {"maxVel", JsonSetting(15.0f)},
+    {"magnetPosition", JsonSetting(730, 0, 20000)},
+    {"displayOffset", JsonSetting(0, -20000, 20000)},
+    {"stepsPerRot", JsonSetting(2048, 100, 20000)},
+    {"maxVel", JsonSetting(15.0f, 2.0f, 30.0f)},
     {"charset", JsonSetting(37)},
     // Operational States
-    {"mode", JsonSetting(0)}
+    {"mode", JsonSetting(0, 0, 10)}
 });
 // clang-format on
 

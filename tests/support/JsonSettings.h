@@ -9,6 +9,7 @@ class JsonSetting {
     JsonSetting(const char *v) : text(v) {}
     JsonSetting(String v) : text(v) {}
     template <typename T> JsonSetting(T) {}
+    template <typename T> JsonSetting(T, T, T) {}
     JsonSetting(std::initializer_list<int>) {}
 };
 class JsonSettings {

@@ -317,6 +317,12 @@ bool JsonSettings::validateCrossFields(const JsonDocument &doc) {
         }
     }
 
+    if (! doc["charset"].isNull() && doc["charset"].as<int>() != 37 && doc["charset"].as<int>() != 48) {
+        lastValidationError = "Character set must be 37 or 48";
+        lastValidationKey = "charset";
+        return false;
+    }
+
     // SDA/SCL pin conflict checks
     int sda = doc["sdaPin"].isNull() ? -1 : doc["sdaPin"].as<int>();
     int scl = doc["sclPin"].isNull() ? -1 : doc["sclPin"].as<int>();
