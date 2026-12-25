@@ -407,7 +407,7 @@ void SplitFlapDisplay::writeString(String inputString, float speed, bool centeri
     }
     moveTo(targetPositions, speed);
 
-    if (mqtt && mqtt->isConnected()) {
+    if (mqtt) {
         mqtt->publishState(displayString);
     }
 }
@@ -658,7 +658,7 @@ void SplitFlapDisplay::writeStringDual(String row1, String row2, float speed, bo
 
     moveToDual(targetPositions, speed, true);
 
-    if (mqtt && mqtt->isConnected()) {
+    if (mqtt) {
         mqtt->publishState(displayRow1 + "|" + displayRow2);
     }
 }

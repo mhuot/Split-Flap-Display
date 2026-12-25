@@ -36,6 +36,7 @@ class SplitFlapMqtt {
     String topic_avail;
     String topic_config_text;
     String topic_config_sensor;
+    String lastState;
 
     uint32_t lastAttempt = 0;
     static constexpr uint32_t reconnectInterval = 5000;

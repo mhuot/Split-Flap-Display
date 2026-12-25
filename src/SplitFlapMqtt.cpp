@@ -110,7 +110,8 @@ void SplitFlapMqtt::connectToMqtt() {
 
             mqttClient.subscribe(topic_command.c_str());
             mqttClient.publish(topic_avail.c_str(), "online", true);
-            mqttClient.publish(topic_state.c_str(), "", true);
+            // Empty until something has been shown since boot, which clears old text.
+            mqttClient.publish(topic_state.c_str(), lastState.c_str(), true);
 
             mqttClient.publish(topic_config_text.c_str(), payload_text.c_str(), true);
             mqttClient.publish(topic_config_sensor.c_str(), payload_sensor.c_str(), true);
@@ -127,6 +128,8 @@ void SplitFlapMqtt::setDisplay(SplitFlapDisplay *d) {
 }
 
 void SplitFlapMqtt::publishState(const String &message) {
+    lastState = message; // Sent again on reconnect, including text shown while offline.
+    if (! mqttClient.connected()) return;
     Serial.println("[MQTT] Publishing state: " + message);
     mqttClient.publish(topic_state.c_str(), message.c_str(), true);
 }

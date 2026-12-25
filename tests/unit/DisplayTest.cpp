@@ -31,6 +31,16 @@ TEST_F(DisplayTest, CentersTruncatesAndClearsWithPublishedDisplayState) {
     EXPECT_EQ(mqtt.state, std::string(width, ' '));
 }
 
+TEST_F(DisplayTest, ReportsTextShownWhileMqttIsDisconnected) {
+    SplitFlapDisplay display(settings);
+    SplitFlapMqtt mqtt;
+    mqtt.connected = false;
+    display.init();
+    display.setMqtt(&mqtt);
+    display.writeString("AB", 15, false);
+    EXPECT_EQ(mqtt.state.substr(0, 2), "AB");
+}
+
 TEST_F(DisplayTest, ReleaseAllSwitchesOffEveryConfiguredModuleAndStartsBusesOnce) {
     SplitFlapDisplay display(settings);
     display.releaseAll();

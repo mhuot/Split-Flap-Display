@@ -59,6 +59,8 @@ The suite contains 17 MQTT cases, plus the existing sketch entry-point test:
   display keeps publishing state, so outbound traffic cannot mask the loss.
 - Wi-Fi loss that leaves a stale socket: no dialing until Wi-Fi returns.
 - Publishing state while disconnected is harmless.
+- Reconnecting publishes the text on the display again, including text shown
+  during the outage. Text left by an earlier boot is still cleared at startup.
 - A simulated week of minute updates with about 200 seeded outages of every
   modeled kind; the clock never stays frozen, though commands sent during an
   outage are lost because they are QoS 0.

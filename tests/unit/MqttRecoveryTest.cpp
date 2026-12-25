@@ -311,6 +311,38 @@ TEST_F(MqttSessionTest, PublishingStateWhileDisconnectedIsHarmless) {
     EXPECT_TRUE(commandReachesDisplay("OK"));
 }
 
+TEST_F(MqttSessionTest, ReconnectRestoresTheDisplayedText) {
+    const char *stateTopic = "splitflap/clock/state";
+    mqtt.setup();
+    mqtt.publishState("HELLO");
+    ASSERT_EQ(transport.retained.at(stateTopic), "HELLO");
+    transport.stop();
+    ASSERT_TRUE(recoversWithin(5000));
+    ASSERT_EQ(transport.connections.size(), 2u);
+    EXPECT_EQ(transport.retained.at(stateTopic), "HELLO");
+}
+
+TEST_F(MqttSessionTest, TextShownDuringAnOutageIsPublishedOnReconnect) {
+    const char *stateTopic = "splitflap/clock/state";
+    mqtt.setup();
+    mqtt.publishState("12:00");
+    transport.networkAvailable = false;
+    transport.stop();
+    tick(1000);
+    mqtt.publishState("12:01");
+    ASSERT_EQ(transport.retained.at(stateTopic), "12:00");
+    transport.networkAvailable = true;
+    ASSERT_TRUE(recoversWithin(5000));
+    EXPECT_EQ(transport.retained.at(stateTopic), "12:01");
+}
+
+TEST_F(MqttSessionTest, TextLeftByAnEarlierBootIsClearedUntilSomethingIsShown) {
+    const char *stateTopic = "splitflap/clock/state";
+    transport.retained[stateTopic] = "OLD";
+    mqtt.setup();
+    EXPECT_EQ(transport.retained.at(stateTopic), "");
+}
+
 // A week of minute updates with ~200 seeded outages of every modeled kind.
 // Commands sent mid-outage are lost (QoS 0), but the clock must never stay frozen.
 TEST_F(MqttSessionTest, WeekOfMinuteUpdatesSelfHealsAfterRepeatedMixedOutages) {
