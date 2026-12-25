@@ -85,6 +85,7 @@ class SplitFlapWebServer {
     void setInputString(String input) { inputString = input; }
     void setMultiInputString(String input) { multiInputString = input; }
 
+    bool allowSettingsChange(AsyncWebServerRequest *request);
     void setMode(int targetMode);
     void setMultiDelay(int input) { multiWordDelay = input; }
 

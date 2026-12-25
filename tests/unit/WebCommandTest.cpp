@@ -19,8 +19,8 @@ class WebCommandTest : public testing::Test {
         web = std::make_unique<SplitFlapWebServer>(settings);
         web->startWebServer();
     }
-    AsyncWebServerRequest request(const char *path, const char *json, int method = HTTP_POST) {
-        return AsyncWebServer::active->request(path, json, method);
+    AsyncWebServerRequest request(const char *path, const char *json, int method = HTTP_POST, const char *login = "") {
+        return AsyncWebServer::active->request(path, json, method, login);
     }
 };
 TEST_F(WebCommandTest, SingleAndMultipleCommandsUpdateRealApplicationState) {
@@ -107,6 +107,40 @@ TEST_F(WebCommandTest, MotionSettingsRestartOnlyWhenTheyChange) {
         web->checkRebootRequired();
         EXPECT_EQ(ESP.restarts, 1) << json;
     }
+}
+TEST_F(WebCommandTest, SettingsPasswordProtectsChangesButNotEverydayUse) {
+    settings.putString("webPass", "door");
+    EXPECT_EQ(request("/settings", R"({"otaPass":"evil"})").status, 401);
+    EXPECT_EQ(request("/settings", R"({"mode":3,"otaPass":"evil"})").status, 401);
+    EXPECT_EQ(request("/settings", R"({"webPass":null})").status, 401);
+    EXPECT_EQ(request("/settings/reset", "{}").status, 401);
+    EXPECT_EQ(request("/settings", R"({"name":"x"})", HTTP_POST, "wrong").status, 401);
+    EXPECT_STREQ(settings.getString("otaPass").c_str(), "");
+    EXPECT_STREQ(settings.getString("webPass").c_str(), "door");
+    EXPECT_EQ(request("/settings", R"({"mode":3})").status, 200);
+    EXPECT_EQ(web->getMode(), 3);
+    EXPECT_EQ(request("/text", R"({"mode":"single","words":["HI"]})").status, 200);
+    EXPECT_EQ(request("/settings", "", HTTP_GET).status, 200);
+    EXPECT_EQ(request("/settings", R"({"name":"Hall"})", HTTP_POST, "door").status, 200);
+    EXPECT_STREQ(settings.getString("name").c_str(), "Hall");
+}
+TEST_F(WebCommandTest, PageLearnsWhichSecretsAreSaved) {
+    settings.putString("mqtt_pass", "hunter2");
+    auto response = request("/settings", "", HTTP_GET);
+    JsonDocument doc;
+    ASSERT_FALSE(deserializeJson(doc, response.body.c_str()));
+    EXPECT_TRUE(doc["secretsSaved"]["mqtt_pass"].as<bool>());
+    EXPECT_FALSE(doc["secretsSaved"]["otaPass"].as<bool>());
+}
+TEST_F(WebCommandTest, SavedMqttPasswordIsNotSentToANewServer) {
+    settings.putString("mqtt_server", "home");
+    settings.putString("mqtt_pass", "hunter2");
+    EXPECT_EQ(request("/settings", R"({"mqtt_server":"home","mqtt_pass":""})").status, 200);
+    EXPECT_STREQ(settings.getString("mqtt_pass").c_str(), "hunter2");
+    EXPECT_EQ(request("/settings", R"({"mqtt_server":"evil","mqtt_pass":""})").status, 200);
+    EXPECT_STREQ(settings.getString("mqtt_pass").c_str(), "");
+    EXPECT_EQ(request("/settings", R"({"mqtt_server":"home","mqtt_pass":"new"})").status, 200);
+    EXPECT_STREQ(settings.getString("mqtt_pass").c_str(), "new");
 }
 TEST_F(WebCommandTest, IncorrectHttpMethodIsRejected) {
     EXPECT_EQ(request("/text", R"({"mode":"single","words":["A"]})", HTTP_GET).status, 405);

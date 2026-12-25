@@ -23,6 +23,7 @@ document.addEventListener("alpine:init", () => {
             dateFormat: "ddd dd/MM",
             timeFormat: "HH:mm",
         },
+        secretsSaved: {},
         errors: {},
         timezones: {},
 
@@ -291,7 +292,8 @@ document.addEventListener("alpine:init", () => {
         loadSettings() {
             fetch("/settings")
                 .then((res) => res.json())
-                .then((data) => {
+                .then(({ secretsSaved, ...data }) => {
+                    this.secretsSaved = secretsSaved || {};
                     Object.assign(this.settings, data);
                     this.separateRows = this.isDualI2C;
                 })
@@ -301,6 +303,14 @@ document.addEventListener("alpine:init", () => {
                 .finally(() => {
                     this.loading.settings = false;
                 });
+        },
+
+        // Saved passwords are never sent to the page: "" keeps one, null removes it.
+        secretPlaceholder(key) {
+            if (this.settings[key] === null) return "Removed when you save";
+            return this.secretsSaved[key]
+                ? "Saved (blank keeps it)"
+                : "Not set";
         },
 
         loadTimezones() {
@@ -424,6 +434,14 @@ document.addEventListener("alpine:init", () => {
                 .then((res) => res.json())
                 .then((data) => {
                     this.errors = data.errors || {};
+                    if (data.type === "success") {
+                        for (const key of Object.keys(this.secretsSaved)) {
+                            const value = this.settings[key];
+                            if (value !== "")
+                                this.secretsSaved[key] = value !== null;
+                            this.settings[key] = "";
+                        }
+                    }
                     this.showDialog(data.message, data.type, data.persistent);
                     if (data.redirect) {
                         setTimeout(() => {

@@ -189,6 +189,36 @@ test("save reports validation errors and releases saving state", async () => {
     assert.equal(p.errors.message, "Conflict");
     assert.equal(p.dialog.type, "error");
 });
+test("saved passwords are kept, replaced or removed, and never loaded", async () => {
+    const loaded = {
+        otaPass: "",
+        mqtt_pass: "",
+        webPass: "",
+        secretsSaved: { otaPass: true, mqtt_pass: true, webPass: false },
+    };
+    let reply = loaded;
+    const { model: p, requests } = await page(async () => ({
+        json: async () => reply,
+    }));
+    p.loadSettings();
+    await settle();
+    assert.equal(p.settings.secretsSaved, undefined);
+    assert.match(p.secretPlaceholder("otaPass"), /^Saved/);
+    assert.equal(p.secretPlaceholder("webPass"), "Not set");
+    p.settings.mqtt_pass = null;
+    p.settings.webPass = "door";
+    reply = { type: "success", message: "Saved" };
+    p.save();
+    await settle();
+    const body = payload(requests.at(-1));
+    assert.equal(body.otaPass, "");
+    assert.equal(body.mqtt_pass, null);
+    assert.equal(body.webPass, "door");
+    assert.equal(p.settings.webPass, "");
+    assert.match(p.secretPlaceholder("otaPass"), /^Saved/);
+    assert.equal(p.secretPlaceholder("mqtt_pass"), "Not set");
+    assert.match(p.secretPlaceholder("webPass"), /^Saved/);
+});
 test("network failure posting text is visible", async () => {
     const { model: p } = await page(async () => {
         throw new Error("offline");

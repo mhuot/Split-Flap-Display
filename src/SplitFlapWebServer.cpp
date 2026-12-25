@@ -317,6 +317,14 @@ void SplitFlapWebServer::startAccessPoint() {
     Serial.println("AP IP Address: http://" + WiFi.softAPIP().toString());
 }
 
+// Changing settings needs the settings password, if one is set. The user name is "admin".
+bool SplitFlapWebServer::allowSettingsChange(AsyncWebServerRequest *request) {
+    const String password = settings.getString("webPass");
+    if (password.isEmpty() || request->authenticate("admin", password.c_str())) return true;
+    request->requestAuthentication();
+    return false;
+}
+
 void fourOhFour(AsyncWebServerRequest *request) {
     Serial.println("Request: " + request->url());
     Serial.println("Method: " + String(request->methodToString()));
@@ -362,6 +370,7 @@ void SplitFlapWebServer::startWebServer() {
 
     server.on("/settings", HTTP_GET, [this](AsyncWebServerRequest *request) {
         JsonDocument visible = settings.toJson();
+        addSecretStatus(visible);
         maskSecrets(visible, "");
         request->send(200, "application/json", visible.as<String>());
     });
@@ -375,6 +384,7 @@ void SplitFlapWebServer::startWebServer() {
     });
 
     server.on("/settings/reset", HTTP_POST, [this](AsyncWebServerRequest *request) {
+        if (! allowSettingsChange(request)) return;
         settings.reset();
 
         JsonDocument response;
@@ -394,6 +404,10 @@ void SplitFlapWebServer::startWebServer() {
 
         JsonDocument json;
         json.set(body);
+
+        // The control page switches modes with {"mode": n}; like sending text, that stays open
+        const bool modeOnly = json.size() == 1 && ! json["mode"].isNull();
+        if (! modeOnly && ! allowSettingsChange(request)) return;
 
         Serial.println("Received settings update request");
         JsonDocument logged = json;
@@ -456,6 +470,15 @@ void SplitFlapWebServer::startWebServer() {
             (json["mqtt_pass"].is<String>() && json["mqtt_pass"].as<String>() != settings.getString("mqtt_pass"))) {
             response["message"] = "Mqtt settings have changed, reconnecting...";
             reconnect = true;
+        }
+
+        // Never hand the saved MQTT password to a different server: it has to be entered again
+        const bool brokerChanged = (json["mqtt_server"].is<String>() &&
+                                    json["mqtt_server"].as<String>() != settings.getString("mqtt_server")) ||
+            numberChanged("mqtt_port");
+        if (brokerChanged && json["mqtt_pass"].isNull() && ! settings.getString("mqtt_pass").isEmpty()) {
+            json["mqtt_pass"] = "";
+            response["message"] = "MQTT server changed: enter the MQTT password again";
         }
 
         if (! settings.fromJson(json)) {

@@ -11,6 +11,7 @@ inline JsonSettings configuration(const char *storageNamespace = "test-config") 
         {"mqtt_user", JsonSetting(String(""))},
         {"mqtt_pass", JsonSetting(String(""))},
         {"otaPass", JsonSetting(String(""))},
+        {"webPass", JsonSetting(String(""))},
         {"timezone", JsonSetting(String("UTC0"))},
         {"mode", JsonSetting(0)},
         {"charset", JsonSetting(37)},

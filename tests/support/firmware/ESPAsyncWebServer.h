@@ -16,6 +16,11 @@ class AsyncWebServerRequest {
         body = text;
     }
     void redirect(const char *) { status = 302; }
+    std::string login; // password the client offers
+    bool authenticate(const char *user, const char *password) const {
+        return std::string(user) == "admin" && login == password;
+    }
+    void requestAuthentication() { status = 401; }
 };
 struct AsyncCallbackJsonWebHandler
 {
@@ -37,8 +42,10 @@ class AsyncWebServer {
     void addHandler(AsyncCallbackJsonWebHandler *handler) { jsonHandlers.emplace_back(handler); }
     template <typename... Args> void serveStatic(Args...) {}
     void begin() {}
-    AsyncWebServerRequest request(const char *path, const char *payload, int method = HTTP_POST) {
+    AsyncWebServerRequest
+    request(const char *path, const char *payload, int method = HTTP_POST, const char *login = "") {
         AsyncWebServerRequest req;
+        req.login = login;
         req.path = path;
         req.verb = method;
         if (routes.count({path, method})) {
