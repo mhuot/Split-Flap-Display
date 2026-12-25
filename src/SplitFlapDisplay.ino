@@ -188,6 +188,9 @@ void setup() {
     improv.onImprovConnected(improvOnConnected);
     improv.setCustomConnectWiFi(improvConnectWifi);
 
+    // Before the startup delay and Wi-Fi: the modules power up with every coil energized.
+    display.releaseAll();
+
 #ifdef STARTUP_DELAY
     // Settle delay, kept Improv-responsive (this is the flasher's probe window)
     {

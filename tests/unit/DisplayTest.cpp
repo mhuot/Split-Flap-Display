@@ -31,6 +31,21 @@ TEST_F(DisplayTest, CentersTruncatesAndClearsWithPublishedDisplayState) {
     EXPECT_EQ(mqtt.state, std::string(width, ' '));
 }
 
+TEST_F(DisplayTest, ReleaseAllSwitchesOffEveryConfiguredModuleAndStartsBusesOnce) {
+    SplitFlapDisplay display(settings);
+    display.releaseAll();
+    ASSERT_EQ(Wire.writes.size(), 4u);
+    for (int i = 0; i < 4; ++i) {
+        EXPECT_EQ(Wire.writes[i].address, 32 + i);
+        EXPECT_EQ(Wire.writes[i].bytes, (std::vector<uint8_t>{0xe1, 0xff}));
+    }
+#ifdef ENABLE_DUAL_I2C
+    EXPECT_EQ(Wire1.writes.size(), 3u);
+#endif
+    display.init();
+    EXPECT_EQ(Wire.begins, 1);
+}
+
 TEST_F(DisplayTest, BackgroundCallbackRunsDuringMotion) {
     TwoWire bus;
     SplitFlapModule module(32, 16, 0, 0, 37, &bus);

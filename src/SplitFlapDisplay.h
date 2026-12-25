@@ -18,6 +18,7 @@ class SplitFlapDisplay {
   public:
     SplitFlapDisplay(JsonSettings &settings);
 
+    void releaseAll(); // switch every motor off; call first thing at startup, before init()
     void init();
     void writeString(
         String inputString, float speed = MAX_RPM,
@@ -58,6 +59,7 @@ class SplitFlapDisplay {
     JsonSettings &settings;
 
     static void stopMotors(SplitFlapModule *mods, int count);
+    void beginBuses();
     void configI2cModules();
     void scanI2cModules();
 
@@ -65,6 +67,7 @@ class SplitFlapDisplay {
     void moveToDual(int *targetPositions, float speed, bool releaseMotors);
 #endif
 
+    bool busesStarted = false;
     int numModules;
     SplitFlapModule modules[MAX_MODULES];
     int displayOffset;

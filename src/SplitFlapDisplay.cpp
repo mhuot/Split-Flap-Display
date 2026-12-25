@@ -63,6 +63,43 @@ static bool beginWire1OnItsCore(int sda, int scl) {
 }
 #endif
 
+// Starts the I2C buses once; releaseAll() and init() both need them.
+void SplitFlapDisplay::beginBuses() {
+    if (busesStarted) return;
+    busesStarted = true;
+
+    // Init Wire (Bus 1)
+    SDAPin = settings.getInt("sdaPin");
+    SCLPin = settings.getInt("sclPin");
+    Wire.begin(SDAPin, SCLPin);
+    Wire.setClock(400000);
+
+#ifdef ENABLE_DUAL_I2C
+    // Init Wire1 (Bus 2)
+    SDA2Pin = settings.getInt("sda2Pin");
+    SCL2Pin = settings.getInt("scl2Pin");
+    bool wire1Ok = beginWire1OnItsCore(SDA2Pin, SCL2Pin);
+    if (! wire1Ok) {
+        Serial.printf("[ERROR] Wire1.begin() failed (SDA=%d, SCL=%d)\n", SDA2Pin, SCL2Pin);
+    }
+#endif
+}
+
+// The PCF8575 powers up with every output high, which energizes all four coils of every
+// module at once. init() only runs after the Wi-Fi connect, which can block for 20 seconds,
+// so without this the whole display draws its peak current all that time (#52).
+void SplitFlapDisplay::releaseAll() {
+    beginBuses();
+    for (int address : settings.getIntVector("wireAddresses")) {
+        SplitFlapModule::releaseCoils(&Wire, (uint8_t) address);
+    }
+#ifdef ENABLE_DUAL_I2C
+    for (int address : settings.getIntVector("wire1Addresses")) {
+        SplitFlapModule::releaseCoils(&Wire1, (uint8_t) address);
+    }
+#endif
+}
+
 void SplitFlapDisplay::init() {
     stepsPerRot = settings.getInt("stepsPerRot");
     displayOffset = settings.getInt("displayOffset");
@@ -94,21 +131,7 @@ void SplitFlapDisplay::init() {
 
     numModules = wireCount + wire1Count;
 
-    // Init Wire (Bus 1)
-    SDAPin = settings.getInt("sdaPin");
-    SCLPin = settings.getInt("sclPin");
-    Wire.begin(SDAPin, SCLPin);
-    Wire.setClock(400000);
-
-#ifdef ENABLE_DUAL_I2C
-    // Init Wire1 (Bus 2)
-    SDA2Pin = settings.getInt("sda2Pin");
-    SCL2Pin = settings.getInt("scl2Pin");
-    bool wire1Ok = beginWire1OnItsCore(SDA2Pin, SCL2Pin);
-    if (! wire1Ok) {
-        Serial.printf("[ERROR] Wire1.begin() failed (SDA=%d, SCL=%d)\n", SDA2Pin, SCL2Pin);
-    }
-#endif
+    beginBuses();
 
     // Wire modules fill indices 0..(wireCount-1)
     for (int i = 0; i < wireCount; i++) {

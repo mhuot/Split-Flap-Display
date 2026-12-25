@@ -89,6 +89,11 @@ TEST_F(SketchBehaviorTest, ConnectedStartupInitializesAndHomesDisplayAndMqtt) {
     EXPECT_EQ(display.homeCalls, 1);
     EXPECT_EQ(splitflapMqtt.setupCalls, 1);
 }
+TEST_F(SketchBehaviorTest, StartupReleasesMotorsBeforeAnyDelay) {
+    setup();
+    EXPECT_EQ(display.releaseCalls, 1);
+    EXPECT_EQ(display.releasedAt, 0u);
+}
 TEST_F(SketchBehaviorTest, FailedWifiStartupFallsBackToAccessPointWithoutMqtt) {
     webServer.connectSucceeds = false;
     setup();

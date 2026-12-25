@@ -127,6 +127,13 @@ void SplitFlapModule::stop() {
     writeIO(IdleState);
 }
 
+void SplitFlapModule::releaseCoils(TwoWire *bus, uint8_t address) {
+    bus->beginTransmission(address);
+    bus->write(IdleState & 0xFF);
+    bus->write((IdleState >> 8) & 0xFF);
+    bus->endTransmission();
+}
+
 // Re-energize the coil pattern the rotor is already resting on, so the drum is held
 // before a move begins. step() leaves stepNumber pointing at the *next* pattern, so the
 // current one is stepNumber - 1. This must not change stepNumber: rewinding it drags a
