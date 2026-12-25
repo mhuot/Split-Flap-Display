@@ -70,6 +70,38 @@ TEST_F(DisplayTest, ReleaseFlagPreservesEnergizedCoils) {
     EXPECT_EQ(module.getPosition(), 7);
     EXPECT_NE(bus.writes.back().bytes, (std::vector<uint8_t>{0xe1, 0xff}));
 }
+TEST_F(DisplayTest, ModulesAlreadyOnTargetAreNotEnergized) {
+    TwoWire bus;
+    SplitFlapModule modules[] = {{32, 16, 0, 0, 37, &bus}, {33, 16, 0, 0, 37, &bus}};
+    for (auto &m : modules) m.init();
+    bus.writes.clear();
+    int targets[] = {modules[0].getPosition(), 10};
+    SplitFlapDisplay::moveModules(modules, 2, targets, 15, true, 16, 15);
+    EXPECT_EQ(modules[1].getPosition(), 10);
+    for (const auto &w : bus.writes) {
+        if (w.address == 32) EXPECT_EQ(w.bytes, (std::vector<uint8_t>{0xe1, 0xff}));
+    }
+}
+TEST_F(DisplayTest, ReleasingMoveWithNothingToTurnStillReleasesCoils) {
+    TwoWire bus;
+    SplitFlapModule module(32, 16, 0, 0, 37, &bus);
+    module.init();
+    int target = 7;
+    SplitFlapDisplay::moveModules(&module, 1, &target, 15, false, 16, 15);
+    SplitFlapDisplay::moveModules(&module, 1, &target, 15, true, 16, 15);
+    EXPECT_EQ(bus.writes.back().bytes, (std::vector<uint8_t>{0xe1, 0xff}));
+}
+TEST_F(DisplayTest, SensorCorrectionAtTargetStopsWithoutAnotherRotation) {
+    TwoWire bus;
+    SplitFlapModule module(32, 64, 0, 0, 37, &bus);
+    module.init();
+    bus.writes.clear();
+    bus.sensorReads = {{0, 0}, {0, 0x80}};
+    int target = 0;
+    SplitFlapDisplay::moveModules(&module, 1, &target, 15, true, 64, 15);
+    EXPECT_EQ(module.getPosition(), 0);
+    EXPECT_LT(bus.writes.size(), 20u);
+}
 #ifdef ENABLE_DUAL_I2C
 TEST_F(DisplayTest, RowsUseIndependentWidthsAndBuses) {
     SplitFlapDisplay display(settings);

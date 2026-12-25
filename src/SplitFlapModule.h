@@ -15,7 +15,7 @@ class SplitFlapModule {
 
     void init();
 
-    void step(bool updatePosition = true);                   // step motor
+    void step();                                             // step motor
     void stop();                                             // write all motor input pins to low
     void start();                                            // re-energize coils to last position, not stepping motor
 
@@ -36,22 +36,23 @@ class SplitFlapModule {
     static const char ExtendedChars[48];
 
   private:
-    uint8_t address;                // i2c address of module
-    TwoWire *wire;                  // i2c bus this module communicates on
-    int position;                   // character drum position
-    int stepNumber;                 // current position in the stepping order, to make motor move
-    int stepsPerRot;                // number of steps per rotation
-    bool hasErrored = false;        // flag to indicate if an error has occurred
+    uint8_t address;         // i2c address of module
+    TwoWire *wire;           // i2c bus this module communicates on
+    int position;            // character drum position
+    int stepNumber;          // current position in the stepping order, to make motor move
+    int stepsPerRot;         // number of steps per rotation
+    bool hasErrored = false; // flag to indicate if an error has occurred
 
-    void writeIO(uint16_t data);    // write to motor in pins
+    static const uint16_t CoilStates[4];
+    static const uint16_t IdleState;
 
-    int magnetPosition;             // altered by offsets
-    static const int motorPins[];   // Array of motor pins
-    static const int HallEffectPIN; // Hall Effect Sensor Pin (On PCF8575)
+    void writeIO(uint16_t data); // write to motor in pins
 
-    const char *chars;              // pointer to active character set
-    int charPositions[48];          // support up to 48 characters
-    int numChars;                   // current number of characters
+    int magnetPosition;          // altered by offsets
+
+    const char *chars;           // pointer to active character set
+    int charPositions[48];       // support up to 48 characters
+    int numChars;                // current number of characters
     int charSetSize;
 };
 

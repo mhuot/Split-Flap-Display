@@ -24,7 +24,16 @@ const char SplitFlapModule::ExtendedChars[48] = {
     '5', '6', '7', '8', '9', '\'', ':', '?', '!', '.', '-', '/', '$', '@', '#', '%',
 };
 
-bool hasErrored = false;
+// Coil patterns in the order step() writes them; increasing order turns the drum forwards.
+const uint16_t SplitFlapModule::CoilStates[4] = {
+    0b1111111111100111,
+    0b1111111111110011,
+    0b1111111111111001,
+    0b1111111111101101,
+};
+
+// Motor pins low (released, no current); every other pin high, so pin 15 (P17) reads as an input.
+const uint16_t SplitFlapModule::IdleState = 0b1111111111100001;
 
 // Default Constructor
 SplitFlapModule::SplitFlapModule()
@@ -75,10 +84,7 @@ void SplitFlapModule::init() {
         currentPosition += stepSize;
     }
 
-    uint16_t initState = 0b1111111111100001; // Pin 15 (17) as INPUT, Pins 1-4 as OUTPUT
-    writeIO(initState);
-
-    stop();                                  // Write all motor coil inputs LOW
+    stop(); // Pin 15 (17) as INPUT, motor coil pins LOW
 
     int initDelay = 100;
 
@@ -106,39 +112,21 @@ int SplitFlapModule::getCharPosition(char inputChar) {
 }
 
 void SplitFlapModule::stop() {
-    uint16_t stepState = 0b1111111111100001;
-    writeIO(stepState);
+    writeIO(IdleState);
 }
 
+// Re-energize the coil pattern the rotor is already resting on, so the drum is held
+// before a move begins. step() leaves stepNumber pointing at the *next* pattern, so the
+// current one is stepNumber - 1. This must not change stepNumber: rewinding it drags a
+// held drum one step backwards on every call, unseen by the position counter (#51).
 void SplitFlapModule::start() {
-    stepNumber = (stepNumber + 3) % 4; // effectively take one off stepNumber
-    step(false);                       // write the "previous" step high again, in case turned off
+    writeIO(CoilStates[(stepNumber + 3) % 4]);
 }
 
-void SplitFlapModule::step(bool updatePosition) {
-    uint16_t stepState;
-    switch (stepNumber) {
-        case 0:
-            stepState = 0b1111111111100111;
-            writeIO(stepState);
-            break;
-        case 1:
-            stepState = 0b1111111111110011;
-            writeIO(stepState);
-            break;
-        case 2:
-            stepState = 0b1111111111111001;
-            writeIO(stepState);
-            break;
-        case 3:
-            stepState = 0b1111111111101101;
-            writeIO(stepState);
-            break;
-    }
-    if (updatePosition) {
-        position = (position + 1) % stepsPerRot;
-        stepNumber = (stepNumber + 1) % 4;
-    }
+void SplitFlapModule::step() {
+    writeIO(CoilStates[stepNumber]);
+    stepNumber = (stepNumber + 1) % 4;
+    position = (position + 1) % stepsPerRot;
 }
 
 bool SplitFlapModule::readHallEffectSensor() {

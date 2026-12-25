@@ -304,7 +304,6 @@ void SplitFlapDisplay::home(float speed) {
     for (int i = 0; i < numModules; i++) {
         targetPositions[i] = (modules[i].getPosition() - 1 + stepsPerRot) % stepsPerRot;
     }
-    startMotors(modules, numModules);
     moveTo(targetPositions, speed, false);
     char homeChar = ' ';
     int charPosition;
@@ -320,7 +319,6 @@ void SplitFlapDisplay::homeToString(String homeString, float speed, bool centeri
     for (int i = 0; i < numModules; i++) {
         targetPositions[i] = (modules[i].getPosition() - 1 + stepsPerRot) % stepsPerRot;
     }
-    startMotors(modules, numModules);
     moveTo(targetPositions, speed, false);
     writeString(homeString, speed, centering);
 }
@@ -331,7 +329,6 @@ void SplitFlapDisplay::homeToChar(char homeChar, float speed) {
     for (int i = 0; i < numModules; i++) {
         targetPositions[i] = (modules[i].getPosition() - 1 + stepsPerRot) % stepsPerRot;
     }
-    startMotors(modules, numModules);
     moveTo(targetPositions, speed, false);
 
     for (int i = 0; i < numModules; i++) {
@@ -419,10 +416,15 @@ void SplitFlapDisplay::moveModules(
     int startStopDelay = 200; // time to wait to let motor realign itself to
     // magnetic field on stop and start
 
-    bool resetLatches[count] = {}; // Initialize to false //start with latch on to prevent case where the
+    bool resetLatches[MAX_MODULES] = {}; // Initialize to false //start with latch on to prevent case where the
     // motion starts with the magnet over the sensor
-    bool needsStepping[count] = {};                  // Initialize to false; //modules that still require moving
-    unsigned long lastStepTimes[count] = {};         // Initialize to false; //track when each module was last stepped
+    // Steps each module still has to turn. The drum only turns forwards, so this is the
+    // forward distance to the target. Counting down, rather than testing for equality with
+    // the target, means a mid-move magnet correction can't leave a module that is already
+    // on its target turning for an extra revolution.
+    int stepsRemaining[MAX_MODULES] = {};
+    bool anyMoving = false;
+    unsigned long lastStepTimes[MAX_MODULES] = {};   // Initialize to false; //track when each module was last stepped
     unsigned long lastSensorCheckTime = currentTime; // track when we last read all the hall effect sensors
 
     for (int i = 0; i < count; i++) {
@@ -430,25 +432,29 @@ void SplitFlapDisplay::moveModules(
                                stepsPerRot - 1); // Constrain to avoid errors with incorrect inputs
         resetLatches[i] = true;
         lastStepTimes[i] = currentTime;
-        needsStepping[i] = (mods[i].getPosition() != targets[i]);
+        stepsRemaining[i] = (targets[i] - mods[i].getPosition() + stepsPerRot) % stepsPerRot;
+        if (stepsRemaining[i] > 0) {
+            // Only energize modules that have to move; the rest would draw current for nothing.
+            mods[i].start();
+            anyMoving = true;
+        }
     }
 
-    // Re-energize coils and give the motor time to align to magnetic field
-    startMotors(mods, count);
+    if (! anyMoving) {
+        if (releaseMotors) stopMotors(mods, count); // an earlier move may have left coils on
+        return;
+    }
+
+    // Give the motors time to align to the magnetic field
     delay(startStopDelay);
 
-    bool isFinished = checkAllFalse(needsStepping, count);
-
-    while (! isFinished) {
+    while (anyMoving) {
         currentTime = micros();
         for (int i = 0; i < count; i++) {
-            if (needsStepping[i] && ((currentTime - lastStepTimes[i]) > timePerStep)) {
+            if (stepsRemaining[i] > 0 && ((currentTime - lastStepTimes[i]) > timePerStep)) {
                 mods[i].step();
                 lastStepTimes[i] = micros();
-                if (mods[i].getPosition() == targets[i]) { // this module is not in the correct position,
-                    // requires stepping
-                    needsStepping[i] = false;
-                }
+                stepsRemaining[i]--;
             }
         }
 
@@ -461,7 +467,7 @@ void SplitFlapDisplay::moveModules(
 
             // check every modules sensor
             for (int i = 0; i < count; i++) {
-                if (needsStepping[i] && mods[i].readHallEffectSensor()) {
+                if (stepsRemaining[i] > 0 && mods[i].readHallEffectSensor()) {
                     if (! resetLatches[i]) {
                         // UNCOMMENTING THIS WILL PROBBALY MAKE THE MOTORS INACCURATE, DUE
                         // TO TIME TAKEN TO PRINT
@@ -475,36 +481,26 @@ void SplitFlapDisplay::moveModules(
                         //  Serial.println((modules[i].getMagnetPosition() -
                         //  modules[i].getPosition()));
                         mods[i].magnetDetected(); // update position to the modules
-                        // magnet position
+                        // magnet position, then re-derive what is left to turn from it
+                        stepsRemaining[i] = (targets[i] - mods[i].getPosition() + stepsPerRot) % stepsPerRot;
                         resetLatches[i] = true;
                     }
                 } else if (resetLatches[i] == true) {
                     resetLatches[i] = false;
                 }
             }
-            isFinished = checkAllFalse(needsStepping, count);
             lastSensorCheckTime = currentTime; // recall micros because for loop may
             // take a moment to execute
+        }
+
+        anyMoving = false;
+        for (int i = 0; i < count; i++) {
+            if (stepsRemaining[i] > 0) anyMoving = true;
         }
     }
     if (releaseMotors) {
         delay(startStopDelay);
         stopMotors(mods, count);
-    }
-}
-
-bool SplitFlapDisplay::checkAllFalse(bool array[], int size) {
-    for (int i = 0; i < size; i++) {
-        if (array[i] == true) {
-            return false; // As soon as a true value is found, return false
-        }
-    }
-    return true;          // All values were false
-}
-
-void SplitFlapDisplay::startMotors(SplitFlapModule *mods, int count) {
-    for (int i = 0; i < count; i++) {
-        mods[i].start();
     }
 }
 

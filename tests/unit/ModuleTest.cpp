@@ -48,7 +48,19 @@ TEST_F(ModuleTest, StopReleasesCoilsAndStartPreservesLogicalPosition) {
     EXPECT_EQ(m.getPosition(), before);
     ASSERT_EQ(bus.writes.size(), 2u);
     EXPECT_EQ(state(1), 0xffe7);
-    // The next coil phase after resume is a known defect tracked separately.
+    m.step();
+    EXPECT_EQ(state(2), 0xfff3); // the next phase, not a repeat of the one it rests on
+}
+TEST_F(ModuleTest, RepeatedStartsNeverMoveAHeldDrum) {
+    SplitFlapModule m(32, 96, 0, 0, 48, &bus);
+    m.init();
+    m.step();
+    bus.writes.clear();
+    for (int i = 0; i < 60; ++i) {
+        m.start();
+        m.stop();
+    }
+    for (size_t i = 0; i < bus.writes.size(); i += 2) EXPECT_EQ(state(i), 0xffe7);
 }
 TEST_F(ModuleTest, SensorReadsHighBitAndRejectsShortReads) {
     SplitFlapModule m(32, 96, 3, 5, 37, &bus);
