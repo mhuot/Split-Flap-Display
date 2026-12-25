@@ -97,6 +97,43 @@ TEST_F(DisplayTest, ModulesAlreadyOnTargetAreNotEnergized) {
         if (w.address == 32) EXPECT_EQ(w.bytes, (std::vector<uint8_t>{0xe1, 0xff}));
     }
 }
+// A drum whose sensor really follows the coils: the magnet covers `width` steps from `edge`.
+class SimulatedDrum : public TwoWire {
+  public:
+    int phase = 0, physical = 0, edge, width, rotation;
+    SimulatedDrum(int edge, int width, int rotation) : edge(edge), width(width), rotation(rotation) {}
+    void follow() {
+        for (const auto &w : writes) {
+            const int seen[] = {0xe7, 0xf3, 0xf9, 0xed};
+            for (int p = 0; p < 4; ++p)
+                if (w.bytes[0] == seen[p]) {
+                    if ((phase + 1) % 4 == p) physical = (physical + 1) % rotation;
+                    else EXPECT_EQ(phase, p) << "coils skipped a phase";
+                    phase = p;
+                }
+        }
+        writes.clear();
+        const int into = (physical - edge + rotation) % rotation;
+        sensorReads = {{0, static_cast<uint8_t>(into < width ? 0x80 : 0)}};
+    }
+};
+TEST_F(DisplayTest, LostPositionIsCorrectedToWithinAStepOrTwo) {
+    const int rotation = 2048, magnet = 615;
+    SimulatedDrum bus(1000, 60, rotation); // the drum's true angle is unknown to the module
+    bus.phase = 3;
+    bus.onRead = [&bus] { bus.follow(); };
+    SplitFlapModule module(32, rotation, 0, magnet, 48, &bus);
+    module.init();
+    for (int target : {3, 300, 1500, 40, 900}) {
+        SplitFlapDisplay::moveModules(&module, 1, &target, 15, true, rotation, 15);
+        bus.follow();
+        EXPECT_EQ(module.getPosition(), target);
+        // Physical angle of the leading edge + distance from it = where the drum should be
+        const int expected = (bus.edge + target - magnet + rotation) % rotation;
+        const int error = (bus.physical - expected + rotation + rotation / 2) % rotation - rotation / 2;
+        EXPECT_LE(std::abs(error), 2) << "target " << target;
+    }
+}
 TEST_F(DisplayTest, ReleasingMoveWithNothingToTurnStillReleasesCoils) {
     TwoWire bus;
     SplitFlapModule module(32, 16, 0, 0, 37, &bus);
@@ -111,7 +148,7 @@ TEST_F(DisplayTest, SensorCorrectionAtTargetStopsWithoutAnotherRotation) {
     SplitFlapModule module(32, 64, 0, 0, 37, &bus);
     module.init();
     bus.writes.clear();
-    bus.sensorReads = {{0, 0}, {0, 0x80}};
+    bus.sensorReads = {{0, 0}, {0, 0}, {0, 0x80}, {0, 0x80}};
     int target = 0;
     SplitFlapDisplay::moveModules(&module, 1, &target, 15, true, 64, 15);
     EXPECT_EQ(module.getPosition(), 0);

@@ -11,6 +11,7 @@ class TwoWire {
     std::vector<I2CWrite> writes;
     std::deque<std::vector<uint8_t>> sensorReads;
     uint8_t error = 0;
+    std::function<void()> onRead; // lets a test decide the reading at that moment
     int begins = 0;
     bool begin(int, int) {
         ++begins;
@@ -27,6 +28,7 @@ class TwoWire {
         return error;
     }
     uint8_t requestFrom(uint8_t, uint8_t) {
+        if (onRead) onRead();
         input.clear();
         if (! sensorReads.empty()) {
             for (auto b : sensorReads.front()) input.push_back(b);

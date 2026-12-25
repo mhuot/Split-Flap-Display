@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 #include <Wire.h>
+#include <climits>
 
 class SplitFlapModule {
   public:
@@ -31,7 +32,13 @@ class SplitFlapModule {
     // sensor
     void magnetDetected() {
         position = magnetPosition;
+        homed = true;
+        stepsSinceMagnet = 0;
     } // update position to magnetposition, called when magnet is detected
+
+    bool isHomed() const { return homed; } // has found its magnet since power-on
+    int getStepsSinceMagnet() const { return stepsSinceMagnet; }
+    bool isNearMagnet(int window) const;   // within `window` steps either side of it
 
     bool getHasErrored() const { return hasErrored; }
 
@@ -39,12 +46,14 @@ class SplitFlapModule {
     static const char ExtendedChars[48];
 
   private:
-    uint8_t address;         // i2c address of module
-    TwoWire *wire;           // i2c bus this module communicates on
-    int position;            // character drum position
-    int stepNumber;          // current position in the stepping order, to make motor move
-    int stepsPerRot;         // number of steps per rotation
-    bool hasErrored = false; // flag to indicate if an error has occurred
+    uint8_t address;                // i2c address of module
+    TwoWire *wire;                  // i2c bus this module communicates on
+    int position;                   // character drum position
+    int stepNumber;                 // current position in the stepping order, to make motor move
+    bool homed = false;
+    int stepsSinceMagnet = INT_MAX; // steps turned since the magnet was last detected
+    int stepsPerRot;                // number of steps per rotation
+    bool hasErrored = false;        // flag to indicate if an error has occurred
 
     static const uint16_t CoilStates[4];
     static const uint16_t IdleState;

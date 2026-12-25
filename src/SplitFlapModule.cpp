@@ -147,6 +147,12 @@ void SplitFlapModule::step() {
     writeIO(CoilStates[stepNumber]);
     stepNumber = (stepNumber + 1) % 4;
     position = (position + 1) % stepsPerRot;
+    if (stepsSinceMagnet < INT_MAX) stepsSinceMagnet++;
+}
+
+bool SplitFlapModule::isNearMagnet(int window) const {
+    const int ahead = ((magnetPosition - position) % stepsPerRot + stepsPerRot) % stepsPerRot;
+    return ahead <= window || ahead >= stepsPerRot - window;
 }
 
 bool SplitFlapModule::readHallEffectSensor() {

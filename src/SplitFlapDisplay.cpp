@@ -5,6 +5,7 @@
 #include "SplitFlapModule.h"
 #include "SplitFlapMqtt.h"
 
+#include <algorithm>
 #include <freertos/semphr.h>
 
 SplitFlapDisplay::SplitFlapDisplay(JsonSettings &settings) : settings(settings) {}
@@ -434,9 +435,8 @@ void SplitFlapDisplay::moveModules(
 
     unsigned long currentTime = micros();
 
-    int checkIntervalUs = 20 * 1000; // How often to check each modules hall effect sensor, less
-    // than 20ms causes issues with bouncing
-    int startStopDelay = 200; // time to wait to let motor realign itself to
+    int checkIntervalUs = 20 * 1000; // How often to sweep the hall effect sensors, see readsEveryStep
+    int startStopDelay = 200;        // time to wait to let motor realign itself to
     // magnetic field on stop and start
 
     bool resetLatches[MAX_MODULES] = {}; // Initialize to false //start with latch on to prevent case where the
@@ -471,6 +471,32 @@ void SplitFlapDisplay::moveModules(
     // Give the motors time to align to the magnetic field
     delay(startStopDelay);
 
+    // A sensor read every 20ms only places the magnet to within about 10 steps, a quarter of
+    // a flap. So read it after every step while a module is close to its magnet, is still
+    // looking for it, or has just seen it. Elsewhere the 20ms sweep is enough, and keeps the
+    // bus free for stepping.
+    const int magnetWindow = stepsPerRot / 24;
+    uint8_t highReads[MAX_MODULES] = {};
+    uint8_t lowReads[MAX_MODULES] = {};
+    auto readsEveryStep = [&](int i) {
+        return ! mods[i].isHomed() || highReads[i] > 0 || mods[i].isNearMagnet(magnetWindow);
+    };
+    auto checkSensor = [&](int i) {
+        const bool high = mods[i].readHallEffectSensor();
+        if (mods[i].getHasErrored()) return;
+        // Two equal reads in a row, so a flicker at the magnet's edge doesn't count
+        highReads[i] = high ? std::min(highReads[i] + 1, 2) : 0;
+        lowReads[i] = high ? 0 : std::min(lowReads[i] + 1, 2);
+        if (lowReads[i] == 2) resetLatches[i] = false;
+        if (highReads[i] < 2) return;
+        highReads[i] = 0;
+        // Once per pass: the magnet is wide, and only its leading edge is at magnetPosition
+        if (resetLatches[i] || mods[i].getStepsSinceMagnet() < stepsPerRot / 4) return;
+        mods[i].magnetDetected();
+        stepsRemaining[i] = (targets[i] - mods[i].getPosition() + stepsPerRot) % stepsPerRot;
+        resetLatches[i] = true;
+    };
+
     while (anyMoving) {
         currentTime = micros();
         for (int i = 0; i < count; i++) {
@@ -478,6 +504,7 @@ void SplitFlapDisplay::moveModules(
                 mods[i].step();
                 lastStepTimes[i] = micros();
                 stepsRemaining[i]--;
+                if (stepsRemaining[i] > 0 && readsEveryStep(i)) checkSensor(i);
             }
         }
 
@@ -488,29 +515,8 @@ void SplitFlapDisplay::moveModules(
             // (Improv's parser isn't thread-safe).
             if (idleCallback) idleCallback();
 
-            // check every modules sensor
             for (int i = 0; i < count; i++) {
-                if (stepsRemaining[i] > 0 && mods[i].readHallEffectSensor()) {
-                    if (! resetLatches[i]) {
-                        // UNCOMMENTING THIS WILL PROBBALY MAKE THE MOTORS INACCURATE, DUE
-                        // TO TIME TAKEN TO PRINT
-                        //  Serial.print("Module: ");
-                        //  Serial.print(i);
-                        //  Serial.print(" Magnet Position: ");
-                        //  Serial.print(modules[i].getMagnetPosition());
-                        //  Serial.print(" Actual Position: ");
-                        //  Serial.print(modules[i].getPosition());
-                        //  Serial.print(" Error: ");
-                        //  Serial.println((modules[i].getMagnetPosition() -
-                        //  modules[i].getPosition()));
-                        mods[i].magnetDetected(); // update position to the modules
-                        // magnet position, then re-derive what is left to turn from it
-                        stepsRemaining[i] = (targets[i] - mods[i].getPosition() + stepsPerRot) % stepsPerRot;
-                        resetLatches[i] = true;
-                    }
-                } else if (resetLatches[i] && ! mods[i].getHasErrored()) {
-                    resetLatches[i] = false;
-                }
+                if (stepsRemaining[i] > 0 && ! readsEveryStep(i)) checkSensor(i);
             }
             lastSensorCheckTime = currentTime; // recall micros because for loop may
             // take a moment to execute
