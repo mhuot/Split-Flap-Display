@@ -73,6 +73,17 @@
 ??? question "Does it support MQTT / smart home integration?"
     Yes — the firmware has built-in MQTT support, including dual-bus awareness. You can publish display updates from Home Assistant, Node-RED, or any MQTT broker. Configure the broker connection in the settings page after flashing.
 
+??? question "Can I save a link that shows a message?"
+    Yes. Open a link like this from a device on the same network, or save it as a bookmark, NFC tag or QR code:
+
+    `http://splitflap.local/show?text=DINNER&minutes=10`
+
+    - **text**: the message, up to the number of characters on your display. Write spaces as `%20`.
+    - **minutes** (optional, 1 to 1440): how long to show it before going back to the current mode. Without it, the message stays until you send new text, choose a mode or restart the display.
+    - **center** (optional): `0` aligns the message to the left instead of centering it.
+
+    Opening the link is what sends the message, so reloading the page or a link preview sends it again. No password is needed, the same as sending text from the web page.
+
 ??? question "What display modes does the firmware support?"
     The firmware supports several modes, switchable from the web interface:
 

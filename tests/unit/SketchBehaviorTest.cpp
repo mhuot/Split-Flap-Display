@@ -166,3 +166,35 @@ TEST_F(SketchBehaviorTest, SettingsReconnectRequestRunsOnlyOnce) {
     EXPECT_EQ(webServer.connectCalls, 1);
     EXPECT_EQ(splitflapMqtt.setupCalls, 1);
 }
+TEST_F(SketchBehaviorTest, LinkMessageIsWrittenOnceThenTheClockReturns) {
+    settings.strings["timeFormat"] = "{HH}:{MM}";
+    webServer.mode = 3;
+    fakeMillis = 1000;
+    loop();
+    const std::string clock = webServer.written.c_str();
+    ASSERT_FALSE(clock.empty());
+    webServer.link = "DINNER";
+    webServer.linkActive = webServer.linkChanged = true;
+    fakeMillis += 1000;
+    loop();
+    fakeMillis += 1000;
+    loop();
+    EXPECT_EQ(display.lastMessage, "DINNER");
+    EXPECT_EQ(display.writeCalls, 2);
+    webServer.linkExpired = true;
+    fakeMillis += 1000;
+    loop();
+    EXPECT_STREQ(webServer.written.c_str(), clock.c_str());
+    EXPECT_EQ(display.writeCalls, 3);
+}
+TEST_F(SketchBehaviorTest, ExpiredLinkMessageIsClearedWhenThereIsNothingToGoBackTo) {
+    webServer.mode = 0;
+    webServer.link = "DINNER";
+    webServer.linkActive = webServer.linkChanged = true;
+    loop();
+    webServer.linkExpired = true;
+    loop();
+    loop();
+    EXPECT_EQ(display.lastMessage, "");
+    EXPECT_EQ(display.writeCalls, 2);
+}

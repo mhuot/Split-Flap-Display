@@ -140,6 +140,7 @@ void backgroundTick() {
 
 // Forward declarations for functions defined after loop()
 void singleInputMode();
+bool linkMessageMode();
 void multiInputMode();
 void dateMode();
 void timeMode();
@@ -272,7 +273,8 @@ void loop() {
     splitflapMqtt.loop();
 
     // check what mode the display is in, this value is updated by the web server
-    switch (webServer.getMode()) {
+    // a message sent by link covers that mode until it runs out
+    switch (linkMessageMode() ? -1 : webServer.getMode()) {
         case 0: singleInputMode(); break;
         case 1: multiInputMode(); break;
         case 2: dateMode(); break;
@@ -295,6 +297,20 @@ void loop() {
 
     webServer.checkRebootRequired();
     yield();
+}
+
+// True while a message sent with a /show link is on the display.
+bool linkMessageMode() {
+    if (webServer.isLinkMessageExpired()) {
+        webServer.clearLinkMessage();
+        // Nothing to go back to: clear the message instead of leaving it up
+        if (webServer.getMode() == 0 && webServer.getInputString().isEmpty()) display.writeString("");
+    }
+    if (! webServer.hasLinkMessage()) return false;
+    if (webServer.takeLinkMessageChanged()) {
+        display.writeString(webServer.getLinkMessage(), MAX_RPM, webServer.getLinkCentering());
+    }
+    return true;
 }
 
 void singleInputMode() {

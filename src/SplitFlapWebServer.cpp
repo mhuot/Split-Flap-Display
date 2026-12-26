@@ -325,6 +325,67 @@ bool SplitFlapWebServer::allowSettingsChange(AsyncWebServerRequest *request) {
     return false;
 }
 
+size_t SplitFlapWebServer::countModules() {
+    size_t count = settings.getIntVector("wireAddresses").size();
+#ifdef ENABLE_DUAL_I2C
+    count += settings.getIntVector("wire1Addresses").size();
+#endif
+    return count;
+}
+
+bool SplitFlapWebServer::takeLinkMessageChanged() {
+    const bool changed = linkChanged;
+    linkChanged = false;
+    return changed;
+}
+
+void SplitFlapWebServer::clearLinkMessage() {
+    if (! linkActive) return;
+    linkActive = false;
+    linkChanged = false;
+    writtenString = ""; // so the mode underneath draws itself again
+}
+
+// GET /show?text=DINNER&minutes=10&center=1, for bookmarks, NFC tags and QR codes
+void SplitFlapWebServer::handleShowLink(AsyncWebServerRequest *request) {
+    const unsigned long maxMinutes = 1440;
+
+    const String text = request->hasParam("text") ? request->getParam("text")->value() : String("");
+    if (text.length() == 0) {
+        return request->send(400, "text/plain", "Add the message to the link, for example /show?text=HELLO");
+    }
+
+    const size_t modules = countModules();
+    if (text.length() > modules) {
+        return request->send(
+            400, "text/plain", "Message is too long: this display has " + String((int) modules) + " characters"
+        );
+    }
+
+    unsigned long minutes = 0;
+    if (request->hasParam("minutes")) {
+        const String value = request->getParam("minutes")->value();
+        bool valid = value.length() > 0 && value.length() <= 4;
+        for (size_t i = 0; valid && i < value.length(); i++) {
+            valid = value[i] >= '0' && value[i] <= '9';
+            minutes = minutes * 10 + (value[i] - '0');
+        }
+        if (! valid || minutes < 1 || minutes > maxMinutes) {
+            return request->send(400, "text/plain", "minutes must be a whole number from 1 to 1440");
+        }
+    }
+
+    linkActive = false; // the display loop must not read a half-updated message
+    linkMessage = text;
+    linkCentering = ! request->hasParam("center") || request->getParam("center")->value() != "0";
+    linkDuration = minutes * 60000UL;
+    linkStartTime = millis();
+    linkChanged = true;
+    linkActive = true;
+
+    request->send(200, "text/plain", "Message sent to the display");
+}
+
 void fourOhFour(AsyncWebServerRequest *request) {
     Serial.println("Request: " + request->url());
     Serial.println("Method: " + String(request->methodToString()));
@@ -382,6 +443,8 @@ void SplitFlapWebServer::startWebServer() {
         serializeJson(response, output);
         request->send(200, "application/json", output);
     });
+
+    server.on("/show", HTTP_GET, [this](AsyncWebServerRequest *request) { handleShowLink(request); });
 
     server.on("/settings/reset", HTTP_POST, [this](AsyncWebServerRequest *request) {
         if (! allowSettingsChange(request)) return;
@@ -488,6 +551,8 @@ void SplitFlapWebServer::startWebServer() {
             response["errors"]["message"] = settings.getLastValidationError();
             return request->send(400, "application/json", response.as<String>());
         }
+
+        if (modeOnly) clearLinkMessage(); // choosing a mode replaces a message sent by link
 
         response["type"] = "success";
         response["persistent"] = reconnect;
@@ -613,6 +678,7 @@ void SplitFlapWebServer::startWebServer() {
             response["type"] = "error";
             return request->send(400, "application/json", response.as<String>());
         }
+        clearLinkMessage();
         response["message"] = "Text updated successfully!";
         response["type"] = "success";
         request->send(200, "application/json", response.as<String>());

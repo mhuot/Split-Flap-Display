@@ -18,6 +18,21 @@ class SplitFlapWebServer {
     String getDualRow1String() const { return dual1; }
     String getDualRow2String() const { return dual2; }
     int getMode() const { return mode; }
+    String link;
+    bool linkActive = false, linkChanged = false, linkExpired = false;
+    bool hasLinkMessage() const { return linkActive; }
+    bool isLinkMessageExpired() const { return linkActive && linkExpired; }
+    bool takeLinkMessageChanged() {
+        const bool changed = linkChanged;
+        linkChanged = false;
+        return changed;
+    }
+    String getLinkMessage() const { return link; }
+    bool getLinkCentering() const { return true; }
+    void clearLinkMessage() {
+        linkActive = false;
+        written = "";
+    }
     void handleOta() { ++otaCalls; }
     void checkRebootRequired() { ++rebootChecks; }
     void init() {}

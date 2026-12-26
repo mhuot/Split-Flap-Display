@@ -4,8 +4,16 @@
 #include <map>
 #include <memory>
 constexpr int HTTP_GET = 1, HTTP_POST = 2;
+struct AsyncWebParameter
+{
+    String text;
+    const String &value() const { return text; }
+};
 class AsyncWebServerRequest {
   public:
+    std::map<std::string, AsyncWebParameter> params; // already decoded, as the library does
+    bool hasParam(const char *name) const { return params.count(name) > 0; }
+    const AsyncWebParameter *getParam(const char *name) const { return &params.at(name); }
     int verb = HTTP_POST, status = 0;
     String path, body;
     int method() const { return verb; }
@@ -42,6 +50,14 @@ class AsyncWebServer {
     void addHandler(AsyncCallbackJsonWebHandler *handler) { jsonHandlers.emplace_back(handler); }
     template <typename... Args> void serveStatic(Args...) {}
     void begin() {}
+    AsyncWebServerRequest get(const char *path, std::map<std::string, AsyncWebParameter> params) {
+        AsyncWebServerRequest req;
+        req.path = path;
+        req.verb = HTTP_GET;
+        req.params = params;
+        routes.at({path, HTTP_GET})(&req);
+        return req;
+    }
     AsyncWebServerRequest
     request(const char *path, const char *payload, int method = HTTP_POST, const char *login = "") {
         AsyncWebServerRequest req;

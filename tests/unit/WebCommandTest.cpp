@@ -240,3 +240,58 @@ TEST_F(WebCommandTest, DualRowCommandPreservesEachRow) {
     EXPECT_STREQ(web->getDualRow1String().c_str(), "TOP");
     EXPECT_STREQ(web->getDualRow2String().c_str(), "BOTTOM");
 }
+TEST_F(WebCommandTest, ShowLinkCoversTheModeForTheChosenMinutes) {
+    settings.putInt("mode", 3);
+    web->setWrittenString("12:01");
+    auto response = AsyncWebServer::active->get("/show", {{"text", {"FOOD"}}, {"minutes", {"10"}}, {"center", {"0"}}});
+    ASSERT_EQ(response.status, 200);
+    EXPECT_TRUE(web->hasLinkMessage());
+    EXPECT_STREQ(web->getLinkMessage().c_str(), "FOOD");
+    EXPECT_FALSE(web->getLinkCentering());
+    EXPECT_TRUE(web->takeLinkMessageChanged());
+    EXPECT_FALSE(web->takeLinkMessageChanged());
+    EXPECT_EQ(web->getMode(), 3); // the saved mode is untouched, so a restart returns to it
+    fakeMillis += 599999;
+    EXPECT_FALSE(web->isLinkMessageExpired());
+    ++fakeMillis;
+    EXPECT_TRUE(web->isLinkMessageExpired());
+    web->clearLinkMessage();
+    EXPECT_FALSE(web->hasLinkMessage());
+    EXPECT_STREQ(web->getWrittenString().c_str(), ""); // the clock draws itself again
+}
+TEST_F(WebCommandTest, ShowLinkWithoutMinutesStaysAndIsCentered) {
+    ASSERT_EQ(AsyncWebServer::active->get("/show", {{"text", {"HI"}}}).status, 200);
+    fakeMillis += 7 * 86400000UL;
+    EXPECT_FALSE(web->isLinkMessageExpired());
+    EXPECT_TRUE(web->getLinkCentering());
+}
+TEST_F(WebCommandTest, ShowLinkTimerSurvivesTheClockWrappingAround) {
+    fakeMillis = static_cast<decltype(fakeMillis)>(0) - 1000;
+    ASSERT_EQ(AsyncWebServer::active->get("/show", {{"text", {"HI"}}, {"minutes", {"1"}}}).status, 200);
+    fakeMillis += 59999;
+    EXPECT_FALSE(web->isLinkMessageExpired());
+    ++fakeMillis;
+    EXPECT_TRUE(web->isLinkMessageExpired());
+}
+TEST_F(WebCommandTest, BadShowLinksAreRejectedAndChangeNothing) {
+    EXPECT_EQ(AsyncWebServer::active->get("/show", {}).status, 400);
+    EXPECT_EQ(AsyncWebServer::active->get("/show", {{"text", {""}}}).status, 400);
+    EXPECT_EQ(AsyncWebServer::active->get("/show", {{"text", {"THIS MESSAGE IS FAR TOO LONG"}}}).status, 400);
+    for (const char *minutes : {"", "0", "-5", "1.5", "ten", "1441", "99999999999"}) {
+        EXPECT_EQ(AsyncWebServer::active->get("/show", {{"text", {"HI"}}, {"minutes", {minutes}}}).status, 400)
+            << minutes;
+    }
+    EXPECT_FALSE(web->hasLinkMessage());
+}
+TEST_F(WebCommandTest, NewTextOrModeReplacesALinkMessage) {
+    AsyncWebServer::active->get("/show", {{"text", {"HI"}}});
+    ASSERT_EQ(request("/settings", R"({"name":"Hall"})").status, 200);
+    EXPECT_TRUE(web->hasLinkMessage());
+    ASSERT_EQ(request("/settings", R"({"mode":3})").status, 200);
+    EXPECT_FALSE(web->hasLinkMessage());
+    AsyncWebServer::active->get("/show", {{"text", {"HI"}}});
+    ASSERT_EQ(request("/text", R"({"mode":"bogus"})").status, 400);
+    EXPECT_TRUE(web->hasLinkMessage());
+    ASSERT_EQ(request("/text", R"({"mode":"single","words":["NEW"]})").status, 200);
+    EXPECT_FALSE(web->hasLinkMessage());
+}

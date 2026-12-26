@@ -78,6 +78,17 @@ class SplitFlapWebServer {
 
     int getCentering() { return centering; }
 
+    // Message sent with a /show link. It covers the current mode without changing it, and is not
+    // kept across a restart.
+    bool hasLinkMessage() const { return linkActive; }
+    bool isLinkMessageExpired() const {
+        return linkActive && linkDuration > 0 && static_cast<uint32_t>(millis() - linkStartTime) >= linkDuration;
+    }
+    bool takeLinkMessageChanged(); // true once for each new message
+    String getLinkMessage() const { return linkMessage; }
+    bool getLinkCentering() const { return linkCentering; }
+    void clearLinkMessage();
+
   private:
     JsonSettings &settings;
 
@@ -86,6 +97,8 @@ class SplitFlapWebServer {
     void setMultiInputString(String input) { multiInputString = input; }
 
     bool allowSettingsChange(AsyncWebServerRequest *request);
+    void handleShowLink(AsyncWebServerRequest *request);
+    size_t countModules();
     void setMode(int targetMode);
     void setMultiDelay(int input) { multiWordDelay = input; }
 
@@ -105,6 +118,13 @@ class SplitFlapWebServer {
     String writtenString;    // string for whatever is currently written to the display
     String dualRow1String;   // row 1 text for dual single/multi modes
     String dualRow2String;   // row 2 text for dual single/multi modes
+
+    String linkMessage;
+    bool linkActive = false;
+    bool linkChanged = false;
+    bool linkCentering = true;
+    uint32_t linkStartTime = 0;
+    uint32_t linkDuration = 0; // 0 stays until something else is chosen
 
     int accuracyCharIndex;
     int accuracyDelay;
